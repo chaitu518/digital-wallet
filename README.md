@@ -79,3 +79,7 @@ costs throughput and adds code. Row locks make conflicting transfers wait instea
 on unrelated accounts still run in parallel.
 
 Only successful requests are stored against their idempotency key. A request that fails (e.g. insufficient funds) rolls back completely, including its key, so retrying it re-runs the checks.
+
+- Only successful requests are stored against their idempotency key. A request that fails
+  (for example, insufficient funds) rolls back completely, including its key, so retrying
+  it with the same key re-runs the checks.
