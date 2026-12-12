@@ -24,6 +24,8 @@ services:
       SPRING_DATASOURCE_USERNAME: wallet
       SPRING_DATASOURCE_PASSWORD: wallet
       WALLET_WORKER: "false"
+      WALLET_LLM_PROVIDER: ${WALLET_LLM_PROVIDER:-mock}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -36,6 +38,8 @@ services:
       SPRING_DATASOURCE_PASSWORD: wallet
       WALLET_WORKER: "true"
       SPRING_MAIN_WEB_APPLICATION_TYPE: none
+      WALLET_LLM_PROVIDER: ${WALLET_LLM_PROVIDER:-mock}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy

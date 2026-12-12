@@ -14,17 +14,21 @@ import org.springframework.stereotype.Component;
 public class ReconciliationJob {
 
     private static final Logger log = LoggerFactory.getLogger(ReconciliationJob.class);
-    private static final String LOCK_NOT_AVAILABLE = "55P03";   // Postgres error code for NOWAIT failure
+    private static final String LOCK_NOT_AVAILABLE = "55P03";
 
     private final ReconciliationService reconciliationService;
+    private final FlagExplainer flagExplainer;                          // ← change 1: new field
 
-    public ReconciliationJob(ReconciliationService reconciliationService) {
+    public ReconciliationJob(ReconciliationService reconciliationService,
+                             FlagExplainer flagExplainer) {             // ← change 1: new parameter
         this.reconciliationService = reconciliationService;
+        this.flagExplainer = flagExplainer;
     }
 
     // Every night at 2:00 AM India time
     @Scheduled(cron = "0 0 2 * * *", zone = "Asia/Kolkata")
     public void nightly() {
+        // Step 1: check the books
         try {
             ReconciliationResult result = runNow();
             log.info("Reconciliation run {} finished: {} with {} issues",
@@ -32,6 +36,10 @@ public class ReconciliationJob {
         } catch (ReconciliationAlreadyRunningException e) {
             log.info("Reconciliation skipped: another run is in progress");
         }
+
+        // Step 2: explain today's risk flags                          // ← change 2: new step
+        int explained = flagExplainer.explainNewFlags();
+        log.info("Explained {} new risk flags", explained);
     }
 
     public ReconciliationResult runNow() {

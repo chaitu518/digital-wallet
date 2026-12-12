@@ -3,6 +3,8 @@ package com.naga.wallet.repository;
 import java.util.List;
 
 import com.naga.wallet.model.RiskRule;
+import com.naga.wallet.model.TransferSummary;
+import com.naga.wallet.model.UnexplainedFlag;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -49,5 +51,33 @@ public class RiskRepository {
         jdbcTemplate.update(
                 "INSERT INTO risk_flags (transfer_id, rule_code, action) VALUES (?, ?, ?)",
                 transferId, ruleCode, action);
+    }
+    public List<UnexplainedFlag> findUnexplainedFlags(int limit) {
+        return jdbcTemplate.query(
+                "SELECT f.id, f.rule_code, f.action, t.id AS transfer_id, t.from_account_id " +
+                        "FROM risk_flags f JOIN transfers t ON t.id = f.transfer_id " +
+                        "WHERE f.llm_label IS NULL ORDER BY f.id LIMIT ?",
+                (rs, n) -> new UnexplainedFlag(
+                        rs.getLong("id"), rs.getString("rule_code"), rs.getString("action"),
+                        rs.getLong("transfer_id"), rs.getLong("from_account_id")),
+                limit);
+    }
+
+    public List<TransferSummary> recentTransfers(long accountId, int limit) {
+        return jdbcTemplate.query(
+                "SELECT id, type, status, amount, from_account_id, to_account_id, note, created_at " +
+                        "FROM transfers WHERE from_account_id = ? OR to_account_id = ? " +
+                        "ORDER BY created_at DESC, id DESC LIMIT ?",
+                (rs, n) -> new TransferSummary(
+                        rs.getLong("id"), rs.getString("type"), rs.getString("status"), rs.getLong("amount"),
+                        (Long) rs.getObject("from_account_id"), (Long) rs.getObject("to_account_id"),
+                        rs.getString("note"), rs.getObject("created_at", java.time.OffsetDateTime.class)),
+                accountId, accountId, limit);
+    }
+
+    public void saveExplanation(long flagId, String label, String explanation) {
+        jdbcTemplate.update(
+                "UPDATE risk_flags SET llm_label = ?, llm_explanation = ? WHERE id = ?",
+                label, explanation, flagId);
     }
 }
