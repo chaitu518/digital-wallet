@@ -36,6 +36,11 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.CONFLICT, "RECONCILIATION_RUNNING", e.getMessage());
     }
 
+    @ExceptionHandler(TransferNotHeldException.class)
+    public ResponseEntity<ApiError> notHeld(TransferNotHeldException e) {
+        return error(HttpStatus.CONFLICT, "TRANSFER_NOT_HELD", e.getMessage());
+    }
+
     private ResponseEntity<ApiError> error(HttpStatus status, String code, String message) {
         return ResponseEntity.status(status)
                 .body(new ApiError(code, message, UUID.randomUUID().toString()));
