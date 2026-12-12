@@ -97,7 +97,7 @@ public class ReconciliationRepository {
 
     public void finishRun(long runId, String status, int issueCount) {
         jdbcTemplate.update(
-                "UPDATE reconciliation_runs SET finished_at = now(), status = ?, issue_count = ? WHERE id = ?",
+                "UPDATE reconciliation_runs SET finished_at = clock_timestamp(), status = ?, issue_count = ? WHERE id = ?",
                 status, issueCount, runId);
     }
 }
