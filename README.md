@@ -87,3 +87,23 @@ Only successful requests are stored against their idempotency key. A request tha
 - **The append-only trigger can be disabled by the table owner.** The acceptance test does exactly
   that to plant corruptions. In production the application should connect as a role that does not
   own the tables and has UPDATE and DELETE revoked on `ledger_entries`.
+
+This check has to read every entry. Its job is to verify every transfer, so no index can avoid reading the whole table. The index only saved a sort step. At 0.4 s for a million rows, running once a night, a full read is perfectly fine here.
+
+(You'll also see cost=… next to actual time=…. Cost is Postgres's estimate before running, in its own units, not milliseconds. Compare rows=490706 estimated with rows=0 actual. The estimate was far off because Postgres can't predict how many transfers will be unbalanced. That's normal for a HAVING filter.)
+
+### Reconciliation performance (1,006,308 ledger entries)
+
+| Check | Plan | Time |
+|---|---|---|
+| Total debits = credits | Parallel seq scan | 50 ms |
+| Each transfer balances | Index scan on transfer_id (used for ordering) | 421 ms |
+| Stored balance = ledger balance | Seq scan + hash join | 300 ms |
+| No user wallet below zero | Parallel seq scan + hash join | 105 ms |
+| Every transfer has entries | Hash anti join | 152 ms |
+
+Every check verifies the whole ledger, so every check must read every row; full table scans are the
+correct plan and the whole job takes about one second per million entries. No extra indexes were
+added for reconciliation: each index on `ledger_entries` is maintained on every transfer, so speeding
+up a nightly job would slow down the daytime write path. At much larger scale, the next step would be
+incremental reconciliation (checking only entries written since the last successful run).
