@@ -34,5 +34,10 @@ public class AccountRepository {
                 "SELECT id FROM accounts WHERE kind = ? AND user_id IS NULL",
                 Long.class, kind);
     }
+    public long insertWallet(long userId, String label) {
+        return jdbcTemplate.queryForObject(
+                "INSERT INTO accounts (user_id, kind, label) VALUES (?, 'USER_WALLET', ?) RETURNING id",
+                Long.class, userId, label);
+    }
 
 }

@@ -51,6 +51,16 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.NOT_FOUND, "NOT_FOUND", "The requested account or transfer does not exist");
     }
 
+    @ExceptionHandler(org.springframework.dao.DuplicateKeyException.class)
+    public ResponseEntity<ApiError> duplicate(org.springframework.dao.DuplicateKeyException e) {
+        return error(HttpStatus.CONFLICT, "ALREADY_EXISTS", "A record with these details already exists");
+    }
+
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public ResponseEntity<ApiError> invalidData(org.springframework.dao.DataIntegrityViolationException e) {
+        return error(HttpStatus.BAD_REQUEST, "INVALID_DATA", "The request breaks a data rule (unknown user, missing field, or invalid value)");
+    }
+
     private ResponseEntity<ApiError> error(HttpStatus status, String code, String message) {
         return ResponseEntity.status(status)
                 .body(new ApiError(code, message, UUID.randomUUID().toString()));
