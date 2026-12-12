@@ -83,3 +83,7 @@ Only successful requests are stored against their idempotency key. A request tha
 - Only successful requests are stored against their idempotency key. A request that fails
   (for example, insufficient funds) rolls back completely, including its key, so retrying
   it with the same key re-runs the checks.
+
+- **The append-only trigger can be disabled by the table owner.** The acceptance test does exactly
+  that to plant corruptions. In production the application should connect as a role that does not
+  own the tables and has UPDATE and DELETE revoked on `ledger_entries`.
