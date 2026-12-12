@@ -107,3 +107,20 @@ correct plan and the whole job takes about one second per million entries. No ex
 added for reconciliation: each index on `ledger_entries` is maintained on every transfer, so speeding
 up a nightly job would slow down the daytime write path. At much larger scale, the next step would be
 incremental reconciliation (checking only entries written since the last successful run).
+
+### Statement pagination: OFFSET vs cursor
+
+Measured on one wallet with 200,000 ledger entries, using the index
+`(account_id, created_at DESC, id DESC)`:
+
+| Query | Rows read | Time |
+|---|---|---|
+| `LIMIT 20 OFFSET 0` | 20 | 0.04 ms |
+| `LIMIT 20 OFFSET 100000` | 100,020 | 15.6 ms |
+
+OFFSET cannot jump: the database walks and discards every skipped row, so cost grows linearly with
+the page number. Cursor (keyset) pagination, `WHERE (created_at, id) < (last_created_at, last_id)`,
+lets the index seek directly to the next page, so every page costs about the same. The API currently
+uses OFFSET; cursor pagination is the next improvement for deep statements.
+
+| `WHERE (created_at, id) < (cursor) LIMIT 20` | 20 | 0.04 ms |
