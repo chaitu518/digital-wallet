@@ -18,5 +18,9 @@ public class AccountRepository {
     public void updateBalance(long accountId, long balance) {
         jdbcTemplate.update("update accounts set balance = ? where id = ?", balance, accountId);
     }
+    public long findBalanceForUpdate(long accountId) {
+        long balance = jdbcTemplate.queryForObject("select balance from accounts where id = ? for update", Long.class, accountId);
+        return balance;
+    }
 
 }

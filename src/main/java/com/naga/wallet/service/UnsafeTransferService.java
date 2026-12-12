@@ -28,13 +28,10 @@ public class UnsafeTransferService {
         if (senderBalance < amount) {
             throw new IllegalStateException("Insufficient funds");
         }
-
         long transferId = transferRepository.addTransfer("PEER_TRANSFER", "COMPLETED", amount);
         ledgerEntryRepository.addLedgerEntry(transferId, fromAccountId, "DEBIT", amount);
         ledgerEntryRepository.addLedgerEntry(transferId, toAccountId, "CREDIT", amount);
-
         long receiverBalance = accountRepository.findBalance(toAccountId);
-
         accountRepository.updateBalance(fromAccountId, senderBalance - amount);
         accountRepository.updateBalance(toAccountId, receiverBalance + amount);
 
