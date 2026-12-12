@@ -65,6 +65,11 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(status)
                 .body(new ApiError(code, message, UUID.randomUUID().toString()));
     }
+    @ExceptionHandler(UnsupportedQuestionException.class)
+    public ResponseEntity<ApiError> unsupportedQuestion(UnsupportedQuestionException e) {
+        return error(HttpStatus.UNPROCESSABLE_ENTITY, "UNSUPPORTED_QUESTION", e.getMessage());
+    }
+
 
 
 }
