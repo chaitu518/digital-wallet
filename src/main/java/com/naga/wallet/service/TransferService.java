@@ -1,5 +1,6 @@
 package com.naga.wallet.service;
 
+import com.naga.wallet.exception.InsufficientFundsException;
 import com.naga.wallet.repository.AccountRepository;
 import com.naga.wallet.repository.LedgerEntryRepository;
 import com.naga.wallet.repository.TransferRepository;
@@ -28,7 +29,7 @@ public class TransferService {
         long senderBalance = (first == fromAccountId) ? firstBalance : secondBalance;
         long receiverBalance = (first == fromAccountId) ? secondBalance : firstBalance;
         if (senderBalance < amount) {
-            throw new IllegalStateException("Insufficient balance");
+            throw new InsufficientFundsException();
         }
         long transferId = transferRepository.addTransfer("PEER_TRANSFER", "COMPLETED", amount);
         ledgerEntryRepository.addLedgerEntry(transferId, fromAccountId, "DEBIT", amount);
