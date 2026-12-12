@@ -61,3 +61,19 @@ Every table therefore uses a system-generated `BIGINT` identity key. Uniqueness 
 ## Known trade-offs
 
 - **System accounts are hot rows.** Every top-up updates the cash-in row and every withdrawal updates the cash-out row, so under heavy load these transactions queue on one row each. Options with more load: skip stored balances for system accounts (they have no `>= 0` rule to enforce), split each into several sub-accounts, or batch their balance updates.
+
+### Isolation level for transfers
+
+Transfers run at **Read Committed** (the Postgres default) with **pessimistic row locks**.
+
+Each transfer locks both account rows with `SELECT ... FOR UPDATE`, in ascending `account_id` order,
+before reading balances. Any other transfer touching the same account waits until the first commits,
+then reads the fresh balance. Because every balance used in a decision is read while holding its row
+lock, Read Committed is enough: no other transaction can change those rows until we commit.
+Locking in a fixed order prevents deadlocks.
+
+**Why not Serializable?** Serializable is optimistic: it lets concurrent transactions run, then aborts
+one with a serialization error when they conflict (`could not serialize access due to concurrent update`).
+On a hot wallet, like the 100-request stampede, many transfers would abort and need retry logic, which
+costs throughput and adds code. Row locks make conflicting transfers wait instead of fail, and transfers
+on unrelated accounts still run in parallel.
