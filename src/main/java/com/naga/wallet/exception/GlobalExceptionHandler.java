@@ -31,8 +31,15 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.BAD_REQUEST, "BAD_REQUEST", e.getMessage());
     }
 
+    @ExceptionHandler(ReconciliationAlreadyRunningException.class)
+    public ResponseEntity<ApiError> reconciliationRunning(ReconciliationAlreadyRunningException e) {
+        return error(HttpStatus.CONFLICT, "RECONCILIATION_RUNNING", e.getMessage());
+    }
+
     private ResponseEntity<ApiError> error(HttpStatus status, String code, String message) {
         return ResponseEntity.status(status)
                 .body(new ApiError(code, message, UUID.randomUUID().toString()));
     }
+
+
 }
