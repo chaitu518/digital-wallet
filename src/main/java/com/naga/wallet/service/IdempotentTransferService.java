@@ -31,10 +31,8 @@ public class IdempotentTransferService {
                 request.fromAccountId() + "|" + request.toAccountId() + "|" + request.amount());
 
         try {
-            String body = paymentService.executeNewTransfer(
-                    userId, key, requestHash,
+            return paymentService.executeNewTransfer(userId, key, requestHash,
                     request.fromAccountId(), request.toAccountId(), request.amount());
-            return new StoredResponse(201, body);
 
         } catch (DuplicateKeyException e) {
             IdempotencyRecord saved = idempotencyKeyRepository.find(userId, key);

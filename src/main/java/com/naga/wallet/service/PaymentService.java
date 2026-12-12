@@ -1,5 +1,7 @@
 package com.naga.wallet.service;
 
+import com.naga.wallet.dto.StoredResponse;
+import com.naga.wallet.dto.TransferResult;
 import com.naga.wallet.repository.IdempotencyKeyRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,18 +17,16 @@ public class PaymentService {
         this.transferService = transferService;
     }
     @Transactional
-    public String executeNewTransfer(long userId, UUID key,String requestHash,long fromAccountId,long toAccountId,long amount) {
-        // Claim the key FIRST. If it already exists, this throws DuplicateKeyException,
-        //    the whole transaction rolls back, and no money moves.
+    public StoredResponse executeNewTransfer(long userId, UUID key, String requestHash,
+                                             long fromAccountId, long toAccountId, long amount) {
         idempotencyKeyRepository.insert(userId, key, requestHash);
 
-        // 2. Move the money (joins this same transaction).
-        long transferId = transferService.transfer(fromAccountId, toAccountId, amount);
+        TransferResult result = transferService.transfer(fromAccountId, toAccountId, amount);
 
-        // 3. Save the response on the key row, so a retry can replay it exactly.
-        String responseBody = "{\"transferId\":" + transferId + ",\"status\":\"COMPLETED\"}";
-        idempotencyKeyRepository.markCompleted(userId, key, 201, responseBody);
+        int responseCode = result.status().equals("HELD") ? 202 : 201;
+        String responseBody = "{\"transferId\":" + result.transferId() + ",\"status\":\"" + result.status() + "\"}";
+        idempotencyKeyRepository.markCompleted(userId, key, responseCode, responseBody);
 
-        return responseBody;
+        return new StoredResponse(responseCode, responseBody);
     }
 }
