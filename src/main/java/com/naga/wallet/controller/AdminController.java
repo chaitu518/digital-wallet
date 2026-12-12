@@ -23,12 +23,12 @@ public class AdminController {
         return reconciliationJob.runNow();
     }
 
-    @PostMapping("/admin/transfers/{transferId}/release")
+    @PostMapping("/admin/transfer/{transferId}/release")
     public TransferResult release(@PathVariable long transferId) {
         return transferService.release(transferId, "admin");
     }
 
-    @PostMapping("/admin/transfers/{transferId}/reject")
+    @PostMapping("/admin/transfer/{transferId}/reject")
     public TransferResult reject(@PathVariable long transferId) {
         return transferService.reject(transferId, "admin");
     }

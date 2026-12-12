@@ -41,6 +41,16 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.CONFLICT, "TRANSFER_NOT_HELD", e.getMessage());
     }
 
+    @ExceptionHandler(AccountNotOwnedException.class)
+    public ResponseEntity<ApiError> notOwned(AccountNotOwnedException e) {
+        return error(HttpStatus.FORBIDDEN, "ACCOUNT_NOT_OWNED", e.getMessage());
+    }
+
+    @ExceptionHandler(org.springframework.dao.EmptyResultDataAccessException.class)
+    public ResponseEntity<ApiError> notFound(org.springframework.dao.EmptyResultDataAccessException e) {
+        return error(HttpStatus.NOT_FOUND, "NOT_FOUND", "The requested account or transfer does not exist");
+    }
+
     private ResponseEntity<ApiError> error(HttpStatus status, String code, String message) {
         return ResponseEntity.status(status)
                 .body(new ApiError(code, message, UUID.randomUUID().toString()));

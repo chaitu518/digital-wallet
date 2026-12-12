@@ -17,11 +17,11 @@ public class PaymentService {
         this.transferService = transferService;
     }
     @Transactional
-    public StoredResponse executeNewTransfer(long userId, UUID key, String requestHash,
+    public StoredResponse executeNewTransfer(long userId, UUID key, String requestHash,String type,
                                              long fromAccountId, long toAccountId, long amount) {
         idempotencyKeyRepository.insert(userId, key, requestHash);
 
-        TransferResult result = transferService.transfer(fromAccountId, toAccountId, amount);
+        TransferResult result = transferService.transfer(type,fromAccountId, toAccountId, amount);
 
         int responseCode = result.status().equals("HELD") ? 202 : 201;
         String responseBody = "{\"transferId\":" + result.transferId() + ",\"status\":\"" + result.status() + "\"}";

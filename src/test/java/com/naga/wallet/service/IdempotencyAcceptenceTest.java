@@ -7,8 +7,10 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.*;
 
+import com.naga.wallet.TestcontainersConfiguration;
 import com.naga.wallet.dto.StoredResponse;
 import com.naga.wallet.dto.TransferRequest;
+import com.naga.wallet.exception.AccountNotOwnedException;
 import com.naga.wallet.exception.IdempotencyKeyReusedException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,7 +18,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
-import com.naga.wallet.TestcontainersConfiguration;
 
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -45,12 +46,12 @@ class IdempotencyAcceptanceTest {
 
         List<StoredResponse> responses = new ArrayList<>();
         for (int i = 0; i < 5; i++) {
-            responses.add(service.handle(ASHA_USER, key, request));
+            responses.add(service.transfer(ASHA_USER, key, request));
         }
 
         assertEquals(1, countTransfers() - transfersBefore);
         for (StoredResponse r : responses) {
-            assertEquals(responses.get(0), r);          // same status code AND same body
+            assertEquals(responses.get(0), r);
         }
         assertEquals(49000L, balance(ASHA_WALLET));
     }
@@ -67,7 +68,7 @@ class IdempotencyAcceptanceTest {
         for (int i = 0; i < 10; i++) {
             futures.add(pool.submit(() -> {
                 startGun.await();
-                return service.handle(ASHA_USER, key, request);
+                return service.transfer(ASHA_USER, key, request);
             }));
         }
         startGun.countDown();
@@ -89,13 +90,25 @@ class IdempotencyAcceptanceTest {
     void sameKeyDifferentAmount_isRejected_andNoExtraMoneyMoves() {
         String key = UUID.randomUUID().toString();
 
-        service.handle(ASHA_USER, key, new TransferRequest(ASHA_WALLET, RAHUL_WALLET, 1000));
+        service.transfer(ASHA_USER, key, new TransferRequest(ASHA_WALLET, RAHUL_WALLET, 1000));
 
         assertThrows(IdempotencyKeyReusedException.class, () ->
-                service.handle(ASHA_USER, key, new TransferRequest(ASHA_WALLET, RAHUL_WALLET, 2000)));
+                service.transfer(ASHA_USER, key, new TransferRequest(ASHA_WALLET, RAHUL_WALLET, 2000)));
 
-        assertEquals(1, countTransfers() - transfersBefore);   // only the first one
-        assertEquals(49000L, balance(ASHA_WALLET));            // only ₹10 left her wallet
+        assertEquals(1, countTransfers() - transfersBefore);
+        assertEquals(49000L, balance(ASHA_WALLET));
+    }
+
+    @Test
+    void cannotSendFromSomeoneElsesWallet() {
+        long rahulUser = 2;
+        TransferRequest stealFromAsha = new TransferRequest(ASHA_WALLET, RAHUL_WALLET, 1000);
+
+        assertThrows(AccountNotOwnedException.class,
+                () -> service.transfer(rahulUser, UUID.randomUUID().toString(), stealFromAsha));
+
+        assertEquals(0, countTransfers() - transfersBefore);
+        assertEquals(50000L, balance(ASHA_WALLET));
     }
 
     private long countTransfers() {

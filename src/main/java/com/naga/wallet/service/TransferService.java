@@ -9,6 +9,8 @@ import com.naga.wallet.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
 @Service
 public class TransferService {
     AccountRepository accountRepository;
@@ -26,24 +28,35 @@ public class TransferService {
         this.riskRepository = riskRepository;
         this.transferStatusHistoryRepository = transferStatusHistoryRepository;
     }
+    // Existing callers (and tests) keep working: a plain transfer is a peer transfer
     @Transactional
     public TransferResult transfer(long fromAccountId, long toAccountId, long amount) {
+        return transfer("PEER_TRANSFER", fromAccountId, toAccountId, amount);
+    }
+
+    @Transactional
+    public TransferResult transfer(String type, long fromAccountId, long toAccountId, long amount) {
         if (fromAccountId == toAccountId) {
             throw new IllegalArgumentException("fromAccountId and toAccountId can't be same");
         }
 
-        Balances balances = lockAndCheckFunds(fromAccountId, toAccountId, amount);
+        // Funds check and fraud rules apply only when a USER is sending money
+        boolean userIsSending = "USER_WALLET".equals(accountRepository.findOwner(fromAccountId).kind());
 
-        RiskDecision decision = riskService.evaluate(fromAccountId, amount);
+        Balances balances = lockAndCheckFunds(fromAccountId, toAccountId, amount, userIsSending);
+
+        RiskDecision decision = userIsSending
+                ? riskService.evaluate(fromAccountId, amount)
+                : new RiskDecision(List.of());              // top-ups: no rules
 
         if (decision.shouldHold()) {
-            long transferId = transferRepository.addTransfer("PEER_TRANSFER", "HELD", amount, fromAccountId, toAccountId);
+            long transferId = transferRepository.addTransfer(type, "HELD", amount, fromAccountId, toAccountId);
             recordFlags(transferId, decision);
             transferStatusHistoryRepository.record(transferId, null, "HELD", "system");
             return new TransferResult(transferId, "HELD");
         }
 
-        long transferId = transferRepository.addTransfer("PEER_TRANSFER", "COMPLETED", amount, fromAccountId, toAccountId);
+        long transferId = transferRepository.addTransfer(type, "COMPLETED", amount, fromAccountId, toAccountId);
         moveMoney(transferId, fromAccountId, toAccountId, amount, balances);
         recordFlags(transferId, decision);
         transferStatusHistoryRepository.record(transferId, null, "COMPLETED", "system");
@@ -55,7 +68,7 @@ public class TransferService {
         HeldTransfer t = transferRepository.findForUpdate(transferId);   // lock the transfer row first
         requireHeld(t);
 
-        Balances balances = lockAndCheckFunds(t.fromAccountId(), t.toAccountId(), t.amount());  // re-check money
+        Balances balances = lockAndCheckFunds(t.fromAccountId(), t.toAccountId(), t.amount(),true);  // re-check money
         moveMoney(t.id(), t.fromAccountId(), t.toAccountId(), t.amount(), balances);
 
         transferRepository.updateStatus(t.id(), "COMPLETED");
@@ -78,7 +91,7 @@ public class TransferService {
     private record Balances(long sender, long receiver) {}
 
     // Lock both accounts (smaller id first) and make sure the sender has enough money
-    private Balances lockAndCheckFunds(long fromAccountId, long toAccountId, long amount) {
+    private Balances lockAndCheckFunds(long fromAccountId, long toAccountId, long amount,boolean checkFunds) {
         long first = Math.min(fromAccountId, toAccountId);
         long second = Math.max(fromAccountId, toAccountId);
         long firstBalance = accountRepository.findBalanceForUpdate(first);
@@ -86,7 +99,7 @@ public class TransferService {
         long sender = (first == fromAccountId) ? firstBalance : secondBalance;
         long receiver = (first == fromAccountId) ? secondBalance : firstBalance;
 
-        if (sender < amount) {
+        if (checkFunds && sender < amount) {
             throw new InsufficientFundsException();
         }
         return new Balances(sender, receiver);

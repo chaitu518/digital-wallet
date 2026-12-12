@@ -1,6 +1,7 @@
 package com.naga.wallet.repository;
 
 
+import com.naga.wallet.model.AccountOwner;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -21,6 +22,17 @@ public class AccountRepository {
     public long findBalanceForUpdate(long accountId) {
         long balance = jdbcTemplate.queryForObject("select balance from accounts where id = ? for update", Long.class, accountId);
         return balance;
+    }
+    public AccountOwner findOwner(long accountId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT user_id, kind FROM accounts WHERE id = ?",
+                (rs, rowNum) -> new AccountOwner((Long) rs.getObject("user_id"), rs.getString("kind")),
+                accountId);
+    }
+    public long findSystemAccountId(String kind) {
+        return jdbcTemplate.queryForObject(
+                "SELECT id FROM accounts WHERE kind = ? AND user_id IS NULL",
+                Long.class, kind);
     }
 
 }
